@@ -24,6 +24,8 @@ All notable changes to this project will be documented in this file.
   JSDOM to 31.0.1. Neither release changes how the capture helper parses
   pages, starts Chromium's sandbox, or authenticates to the safe proxy.
 - Updated `github.com/mattn/go-sqlite3` to 1.14.53.
+- Updated `golang.org/x/net` to 0.63.0. The release only changes the HTTP/2
+  transport, which Arivu does not import.
 - Updated the `peter-evans/create-pull-request` action used by the OpenWiki
   workflow to 8.1.3.
 
