@@ -13,6 +13,6 @@
   "dependencies": {
     "@mozilla/readability": "0.6.0",
     "jsdom": "31.0.1",
-    "playwright": "1.65.1"
+    "playwright": "1.65.2"
   }
 }
