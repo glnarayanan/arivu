@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -164,7 +165,10 @@ func (s *Service) graphNeighborRefs(ctx context.Context, userID, itemType, itemI
 		if err == nil {
 			for rows.Next() {
 				var fromType, fromID, toType, toID string
-				_ = rows.Scan(&fromType, &fromID, &toType, &toID)
+				if err := rows.Scan(&fromType, &fromID, &toType, &toID); err != nil {
+					log.Printf("item link neighbor row skipped: %v", err)
+					continue
+				}
 				refs = append(refs, [2]string{fromType, fromID}, [2]string{toType, toID})
 			}
 			rows.Close()
@@ -175,7 +179,10 @@ func (s *Service) graphNeighborRefs(ctx context.Context, userID, itemType, itemI
 		if err == nil {
 			for rows.Next() {
 				var noteID string
-				_ = rows.Scan(&noteID)
+				if err := rows.Scan(&noteID); err != nil {
+					log.Printf("bookmark note neighbor row skipped: %v", err)
+					continue
+				}
 				refs = append(refs, [2]string{"note", noteID})
 			}
 			rows.Close()
@@ -185,7 +192,10 @@ func (s *Service) graphNeighborRefs(ctx context.Context, userID, itemType, itemI
 			if err == nil {
 				for rows.Next() {
 					var value string
-					_ = rows.Scan(&value)
+					if err := rows.Scan(&value); err != nil {
+						log.Printf("semantic term neighbor row skipped: %v", err)
+						continue
+					}
 					refs = append(refs, [2]string{term.itemType, value})
 				}
 				rows.Close()
@@ -197,7 +207,10 @@ func (s *Service) graphNeighborRefs(ctx context.Context, userID, itemType, itemI
 		if err == nil {
 			for rows.Next() {
 				var bookmarkID string
-				_ = rows.Scan(&bookmarkID)
+				if err := rows.Scan(&bookmarkID); err != nil {
+					log.Printf("graph neighbor bookmark row skipped: %v", err)
+					continue
+				}
 				refs = append(refs, [2]string{"bookmark", bookmarkID})
 			}
 			rows.Close()
@@ -212,7 +225,10 @@ func (s *Service) graphNeighborRefs(ctx context.Context, userID, itemType, itemI
 		if err == nil {
 			for rows.Next() {
 				var bookmarkID string
-				_ = rows.Scan(&bookmarkID)
+				if err := rows.Scan(&bookmarkID); err != nil {
+					log.Printf("graph neighbor bookmark row skipped: %v", err)
+					continue
+				}
 				refs = append(refs, [2]string{"bookmark", bookmarkID})
 			}
 			rows.Close()
@@ -247,7 +263,10 @@ func (s *Service) graphV2Edges(ctx context.Context, userID string, nodes []graph
 	if err == nil {
 		for rows.Next() && len(edges) < limit {
 			var fromType, fromID, toType, toID, source string
-			_ = rows.Scan(&fromType, &fromID, &toType, &toID, &source)
+			if err := rows.Scan(&fromType, &fromID, &toType, &toID, &source); err != nil {
+				log.Printf("graph edge row skipped: %v", err)
+				continue
+			}
 			from, to := graphNodeID(fromType, fromID), graphNodeID(toType, toID)
 			if known[from] && known[to] {
 				edge := newGraphV2Edge("explicit", from, to, firstNonEmpty(source, "manual"), 1)
@@ -270,7 +289,10 @@ func (s *Service) graphV2Edges(ctx context.Context, userID string, nodes []graph
 	if err == nil {
 		for rows.Next() && len(edges) < limit {
 			var bookmarkID, noteID string
-			_ = rows.Scan(&bookmarkID, &noteID)
+			if err := rows.Scan(&bookmarkID, &noteID); err != nil {
+				log.Printf("bookmark note edge row skipped: %v", err)
+				continue
+			}
 			from, to := graphNodeID("bookmark", bookmarkID), graphNodeID("note", noteID)
 			if known[from] && known[to] {
 				edge := newGraphV2Edge("explicit", from, to, "bookmark_notes", 1)
@@ -296,7 +318,10 @@ func (s *Service) graphV2Edges(ctx context.Context, userID string, nodes []graph
 		}
 		for rows.Next() && len(edges) < limit {
 			var bookmarkID, term string
-			_ = rows.Scan(&bookmarkID, &term)
+			if err := rows.Scan(&bookmarkID, &term); err != nil {
+				log.Printf("shared term edge row skipped: %v", err)
+				continue
+			}
 			from, to := graphNodeID("bookmark", bookmarkID), graphNodeID(table.nodeType, term)
 			if known[from] && known[to] {
 				edge := newGraphV2Edge(table.kind, from, to, table.table, 0.9)
@@ -331,7 +356,10 @@ func (s *Service) graphV2Edges(ctx context.Context, userID string, nodes []graph
 			for rows.Next() {
 				var id string
 				var raw []byte
-				_ = rows.Scan(&id, &raw)
+				if err := rows.Scan(&id, &raw); err != nil {
+					log.Printf("embedding edge row skipped: %v", err)
+					continue
+				}
 				values := parseEmbedding(raw)
 				embedded = append(embedded, embeddedNode{id: id, embedding: values, norm: embeddingNorm(values)})
 			}
@@ -362,7 +390,10 @@ func (s *Service) graphV2Edges(ctx context.Context, userID string, nodes []graph
 	if err == nil {
 		for rows.Next() && len(edges) < limit {
 			var id, bookmarkID string
-			_ = rows.Scan(&id, &bookmarkID)
+			if err := rows.Scan(&id, &bookmarkID); err != nil {
+				log.Printf("annotation edge row skipped: %v", err)
+				continue
+			}
 			from, to := graphNodeID("annotation", id), graphNodeID("bookmark", bookmarkID)
 			if known[from] && known[to] {
 				edge := newGraphV2Edge("source", from, to, "annotations.bookmark_id", 1)

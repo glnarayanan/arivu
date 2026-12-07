@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"os"
 	"runtime"
@@ -95,7 +96,10 @@ func (a *App) adminUsers(w http.ResponseWriter, r *http.Request, user auth.User)
 		var banned, invitePending bool
 		var bookmarkCount, collectionCount, failedJobCount int
 		var lastBookmark sql.NullString
-		_ = rows.Scan(&id, &email, &name, &created, &banned, &invitePending, &bookmarkCount, &collectionCount, &lastBookmark, &failedJobCount)
+		if err := rows.Scan(&id, &email, &name, &created, &banned, &invitePending, &bookmarkCount, &collectionCount, &lastBookmark, &failedJobCount); err != nil {
+			log.Printf("admin user row skipped: %v", err)
+			continue
+		}
 		users = append(users, map[string]any{"id": id, "email": email, "name": name, "created_at": created, "banned": banned, "invite_pending": invitePending, "bookmark_count": bookmarkCount, "collection_count": collectionCount, "failed_job_count": failedJobCount, "last_bookmark_at": nullStringMap(lastBookmark), "is_admin": a.cfg.AdminEmails[strings.ToLower(email)]})
 	}
 	writeJSON(w, http.StatusOK, users)

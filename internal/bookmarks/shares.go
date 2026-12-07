@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -55,7 +56,10 @@ func (s *Service) Shares(w http.ResponseWriter, r *http.Request, user auth.User)
 	for rows.Next() {
 		var id, title, desc, expiry, revoked, created, updated string
 		var indexable bool
-		_ = rows.Scan(&id, &title, &desc, &expiry, &revoked, &indexable, &created, &updated)
+		if err := rows.Scan(&id, &title, &desc, &expiry, &revoked, &indexable, &created, &updated); err != nil {
+			log.Printf("share row skipped: %v", err)
+			continue
+		}
 		out = append(out, map[string]any{"id": id, "title": title, "description": desc, "expires_at": expiry, "revoked_at": revoked, "indexable": indexable, "created_at": created, "updated_at": updated})
 	}
 	writeJSON(w, 200, out)
@@ -402,7 +406,10 @@ func (s *Service) PublicRSS(w http.ResponseWriter, r *http.Request) {
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>` + html.EscapeString(sh.Title) + `</title><description>` + html.EscapeString(sh.Description) + `</description>`)
 	for rows.Next() {
 		var title, url, desc, created string
-		_ = rows.Scan(&title, &url, &desc, &created)
+		if err := rows.Scan(&title, &url, &desc, &created); err != nil {
+			log.Printf("share rss item row skipped: %v", err)
+			continue
+		}
 		b.WriteString(`<item><title>` + html.EscapeString(title) + `</title><link>` + html.EscapeString(url) + `</link><guid isPermaLink="false">` + html.EscapeString(url) + `</guid><description>` + html.EscapeString(desc) + `</description>`)
 		if publishedAt, ok := rssDate(created); ok {
 			b.WriteString(`<pubDate>` + publishedAt + `</pubDate>`)

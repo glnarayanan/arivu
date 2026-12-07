@@ -21,6 +21,15 @@ jobs:
         with:
           node-version: 24.22.3
       - run: go mod verify
+      - name: Check gofmt
+        run: |
+          set -o pipefail
+          if gofmt -l . | tee /dev/stderr | grep -q .; then
+            echo "gofmt would change the files above. Run gofmt on them."
+            exit 1
+          fi
+      - name: Vet Go
+        run: go vet ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - run: node --check internal/app/web/app.js
       - run: node --test internal/app/webtest/*.test.mjs

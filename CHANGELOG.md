@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- CSV, HTML, and Markdown exports keep a bookmark's URL and saved time when
+  its title is missing. List queries skip a row that cannot be scanned instead
+  of returning it with blank fields, and the export and link-target queries
+  coalesce a missing title, description, or domain to an empty string.
+- CI rejects unformatted Go files and anything `go vet` reports, including a
+  repeated struct tag like the one that saved the wrong Atom link.
+- A test keeps the Go container image on the `go.mod` version and keeps the
+  Node pin identical in CI, the release workflow, the capture image, and orb
+  setup.
+
 - Updated Node.js to 24.22.3 in CI, the release workflow, the capture
   image, and orb setup. This security release fixes TLS and HTTP/2 issues
   in the Node runtime that the native capture archive and the capture image

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"sort"
@@ -335,7 +336,10 @@ func (s *Service) Subscriptions(w http.ResponseWriter, r *http.Request, user aut
 	for rows.Next() {
 		var id, u, n, c, t, st, e, et, lm, lp, np string
 		var enabled bool
-		_ = rows.Scan(&id, &u, &n, &c, &t, &enabled, &st, &e, &et, &lm, &lp, &np)
+		if err := rows.Scan(&id, &u, &n, &c, &t, &enabled, &st, &e, &et, &lm, &lp, &np); err != nil {
+			log.Printf("subscription row skipped: %v", err)
+			continue
+		}
 		var tags []string
 		_ = json.Unmarshal([]byte(t), &tags)
 		out = append(out, map[string]any{"id": id, "url": u, "name": n, "collection_id": c, "tags": tags, "enabled": enabled, "status": st, "error": e, "etag": et, "last_modified": lm, "last_poll_at": lp, "next_poll_at": np})
