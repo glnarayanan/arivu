@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -1000,7 +1001,7 @@ func (s *Service) Export(w http.ResponseWriter, r *http.Request, user auth.User)
 		}
 		return
 	}
-	rows, err := s.db.QueryContext(r.Context(), `SELECT url,title,description,created_at FROM bookmarks WHERE user_id=? ORDER BY created_at DESC`, user.ID)
+	rows, err := s.db.QueryContext(r.Context(), `SELECT url,COALESCE(title,''),COALESCE(description,''),created_at FROM bookmarks WHERE user_id=? ORDER BY created_at DESC`, user.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Could not export bookmarks")
 		return
@@ -1015,7 +1016,10 @@ func (s *Service) Export(w http.ResponseWriter, r *http.Request, user auth.User)
 	var items []item
 	for rows.Next() {
 		var it item
-		_ = rows.Scan(&it.URL, &it.Title, &it.Description, &it.CreatedAt)
+		if err := rows.Scan(&it.URL, &it.Title, &it.Description, &it.CreatedAt); err != nil {
+			log.Printf("bookmark export row skipped: %v", err)
+			continue
+		}
 		items = append(items, it)
 	}
 	switch format {
@@ -1344,7 +1348,10 @@ func (s *Service) exportTags(ctx context.Context, userID string) []map[string]an
 	tags := []map[string]any{}
 	for rows.Next() {
 		var id, name, slug, source, created, updated string
-		_ = rows.Scan(&id, &name, &slug, &source, &created, &updated)
+		if err := rows.Scan(&id, &name, &slug, &source, &created, &updated); err != nil {
+			log.Printf("tag export row skipped: %v", err)
+			continue
+		}
 		tags = append(tags, map[string]any{"id": id, "name": name, "slug": slug, "source": source, "created_at": created, "updated_at": updated})
 	}
 	if err := rows.Err(); err != nil {
@@ -1368,7 +1375,10 @@ func (s *Service) exportTagAliases(ctx context.Context, userID, tagID string) []
 	aliases := []map[string]any{}
 	for rows.Next() {
 		var alias, slug, created string
-		_ = rows.Scan(&alias, &slug, &created)
+		if err := rows.Scan(&alias, &slug, &created); err != nil {
+			log.Printf("tag alias export row skipped: %v", err)
+			continue
+		}
 		aliases = append(aliases, map[string]any{"alias": alias, "alias_slug": slug, "created_at": created})
 	}
 	return aliases
@@ -1383,7 +1393,10 @@ func (s *Service) exportSavedSearches(ctx context.Context, userID string) []map[
 	searches := []map[string]any{}
 	for rows.Next() {
 		var id, name, query, filters, created, updated string
-		_ = rows.Scan(&id, &name, &query, &filters, &created, &updated)
+		if err := rows.Scan(&id, &name, &query, &filters, &created, &updated); err != nil {
+			log.Printf("saved search export row skipped: %v", err)
+			continue
+		}
 		searches = append(searches, map[string]any{"id": id, "name": name, "query": query, "filters": jsonObjectValue(filters), "created_at": created, "updated_at": updated})
 	}
 	return searches
@@ -1419,7 +1432,10 @@ func (s *Service) exportImportSources(ctx context.Context, userID string) []map[
 	items := []map[string]any{}
 	for rows.Next() {
 		var jobID, source, name, metadata, created string
-		_ = rows.Scan(&jobID, &source, &name, &metadata, &created)
+		if err := rows.Scan(&jobID, &source, &name, &metadata, &created); err != nil {
+			log.Printf("import source export row skipped: %v", err)
+			continue
+		}
 		items = append(items, map[string]any{"import_job_id": jobID, "source": source, "title": name, "metadata": jsonObjectValue(metadata), "created_at": created})
 	}
 	return items
@@ -1434,7 +1450,10 @@ func (s *Service) exportReviewEvents(ctx context.Context, userID string) []map[s
 	events := []map[string]any{}
 	for rows.Next() {
 		var itemType, itemID, action, snoozedUntil, created string
-		_ = rows.Scan(&itemType, &itemID, &action, &snoozedUntil, &created)
+		if err := rows.Scan(&itemType, &itemID, &action, &snoozedUntil, &created); err != nil {
+			log.Printf("review event export row skipped: %v", err)
+			continue
+		}
 		events = append(events, map[string]any{"item_type": itemType, "item_id": itemID, "action": action, "snoozed_until": snoozedUntil, "created_at": created})
 	}
 	return events
@@ -1462,7 +1481,10 @@ func (s *Service) exportResultFeedback(ctx context.Context, userID string) []map
 	items := []map[string]any{}
 	for rows.Next() {
 		var itemType, itemID, surface, feedback, created, updated string
-		_ = rows.Scan(&itemType, &itemID, &surface, &feedback, &created, &updated)
+		if err := rows.Scan(&itemType, &itemID, &surface, &feedback, &created, &updated); err != nil {
+			log.Printf("result feedback export row skipped: %v", err)
+			continue
+		}
 		items = append(items, map[string]any{"item_type": itemType, "item_id": itemID, "surface": surface, "feedback": feedback, "created_at": created, "updated_at": updated})
 	}
 	return items
@@ -1477,7 +1499,10 @@ func (s *Service) exportKnowledgeFeedback(ctx context.Context, userID string) []
 	items := []map[string]any{}
 	for rows.Next() {
 		var targetType, targetID, feedback, family, version, reason, snoozedUntil, created, updated string
-		_ = rows.Scan(&targetType, &targetID, &feedback, &family, &version, &reason, &snoozedUntil, &created, &updated)
+		if err := rows.Scan(&targetType, &targetID, &feedback, &family, &version, &reason, &snoozedUntil, &created, &updated); err != nil {
+			log.Printf("knowledge feedback export row skipped: %v", err)
+			continue
+		}
 		items = append(items, map[string]any{"target_type": targetType, "target_id": targetID, "feedback": feedback, "detector_family": family, "detector_version": version, "reason": reason, "snoozed_until": snoozedUntil, "created_at": created, "updated_at": updated})
 	}
 	return items
@@ -1493,7 +1518,10 @@ func (s *Service) exportInsightImpressions(ctx context.Context, userID string) [
 	for rows.Next() {
 		var insightID, family, version, firstSeen, lastSeen string
 		var count int
-		_ = rows.Scan(&insightID, &family, &version, &firstSeen, &lastSeen, &count)
+		if err := rows.Scan(&insightID, &family, &version, &firstSeen, &lastSeen, &count); err != nil {
+			log.Printf("insight impression export row skipped: %v", err)
+			continue
+		}
 		items = append(items, map[string]any{"insight_id": insightID, "detector_family": family, "detector_version": version, "first_seen_at": firstSeen, "last_seen_at": lastSeen, "impression_count": count})
 	}
 	return items
@@ -1830,7 +1858,10 @@ func (s *Service) importSourceReport(ctx context.Context, userID, importJobID st
 	for rows.Next() {
 		var source string
 		var count int
-		_ = rows.Scan(&source, &count)
+		if err := rows.Scan(&source, &count); err != nil {
+			log.Printf("import source report row skipped: %v", err)
+			continue
+		}
 		report = append(report, map[string]any{"source": source, "count": count})
 	}
 	return report
@@ -1845,7 +1876,10 @@ func (s *Service) importSourceItems(ctx context.Context, userID, importJobID str
 	var items []map[string]any
 	for rows.Next() {
 		var source, name, metadata string
-		_ = rows.Scan(&source, &name, &metadata)
+		if err := rows.Scan(&source, &name, &metadata); err != nil {
+			log.Printf("import source item row skipped: %v", err)
+			continue
+		}
 		meta := map[string]string{}
 		_ = json.Unmarshal([]byte(metadata), &meta)
 		items = append(items, map[string]any{"source": source, "title": name, "bookmark_id": meta["bookmark_id"], "url": meta["url"]})

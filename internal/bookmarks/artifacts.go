@@ -133,7 +133,10 @@ func (s *Service) bookmarkArtifacts(ctx context.Context, userID, bookmarkID stri
 	for rows.Next() {
 		var id, attempt, evidence, kind, mime, digest, created string
 		var size int64
-		_ = rows.Scan(&id, &attempt, &evidence, &kind, &mime, &size, &digest, &created)
+		if err := rows.Scan(&id, &attempt, &evidence, &kind, &mime, &size, &digest, &created); err != nil {
+			log.Printf("artifact row skipped: %v", err)
+			continue
+		}
 		artifact := map[string]any{"id": id, "capture_attempt_id": attempt, "evidence_id": evidence, "type": kind, "mime_type": mime, "byte_size": size, "sha256": digest, "created_at": created, "download_url": "/api/artifacts/" + id + "/content"}
 		if kind == "self_contained_html" && size <= archivedHTMLPreviewLimit {
 			artifact["preview_url"] = "/api/artifacts/" + id + "/content?view=1"

@@ -38,6 +38,44 @@ func TestCSVCellNeutralizesSpreadsheetFormulas(t *testing.T) {
 	}
 }
 
+func TestCSVExportKeepsURLWhenTitleIsNULL(t *testing.T) {
+	ctx := context.Background()
+	db, err := database.Open(ctx, filepath.Join(t.TempDir(), "arivu.sqlite3"))
+	if err != nil {
+		t.Fatalf("Open() error = %v", err)
+	}
+	defer db.Close()
+	now := time.Now().UTC().Format(time.RFC3339)
+	if _, err := db.ExecContext(ctx, `INSERT INTO users(id,email,name,created_at,updated_at) VALUES(?,?,?,?,?)`, "user-1", "one@example.com", "One", now, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO bookmarks(id,user_id,url,title,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?)`, "blank-title", "user-1", "https://example.com/null-title", nil, nil, now, now); err != nil {
+		t.Fatal(err)
+	}
+	service := New(db, jobs.New(db), safefetch.New(), providers.GeminiClient{})
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/bookmarks/export?format=csv", nil)
+	service.Export(rec, req, auth.User{ID: "user-1"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("export status = %d, body %s", rec.Code, rec.Body.String())
+	}
+	var line string
+	for _, row := range strings.Split(rec.Body.String(), "\n") {
+		if strings.Contains(row, "https://example.com/null-title") {
+			line = row
+		}
+	}
+	if line == "" || !strings.Contains(line, now) {
+		t.Fatalf("export dropped the URL or saved time when title was NULL: %q", rec.Body.String())
+	}
+
+	targets := service.bookmarkLinkTargets(ctx, "user-1", "", 10)
+	if len(targets) != 1 || targets[0]["url"] != "https://example.com/null-title" {
+		t.Fatalf("link targets dropped the URL when title was NULL: %#v", targets)
+	}
+}
+
 func TestMarkdownHelpersEscapeTitlesAndURLs(t *testing.T) {
 	if got := markdownText("A [bracketed] title"); got != `A \[bracketed\] title` {
 		t.Fatalf("markdownText escaped to %q", got)

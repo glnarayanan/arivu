@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -64,7 +65,7 @@ func (s *Service) LinkTargets(w http.ResponseWriter, r *http.Request, user auth.
 }
 
 func (s *Service) bookmarkLinkTargets(ctx context.Context, userID, query string, limit int) []map[string]any {
-	sqlQuery := `SELECT id,title,domain,url,updated_at FROM bookmarks WHERE user_id=?`
+	sqlQuery := `SELECT id,COALESCE(title,''),COALESCE(domain,''),url,updated_at FROM bookmarks WHERE user_id=?`
 	args := []any{userID}
 	if query != "" {
 		sqlQuery += ` AND (title LIKE ? OR domain LIKE ? OR url LIKE ?)`
@@ -81,7 +82,10 @@ func (s *Service) bookmarkLinkTargets(ctx context.Context, userID, query string,
 	results := []map[string]any{}
 	for rows.Next() {
 		var id, title, domain, url, updated string
-		_ = rows.Scan(&id, &title, &domain, &url, &updated)
+		if err := rows.Scan(&id, &title, &domain, &url, &updated); err != nil {
+			log.Printf("bookmark link target row skipped: %v", err)
+			continue
+		}
 		results = append(results, map[string]any{"id": id, "type": "bookmark", "title": title, "domain": domain, "url": url, "updated_at": updated})
 	}
 	return results
@@ -104,7 +108,10 @@ func (s *Service) noteLinkTargets(ctx context.Context, userID, query string, lim
 	results := []map[string]any{}
 	for rows.Next() {
 		var id, title, updated string
-		_ = rows.Scan(&id, &title, &updated)
+		if err := rows.Scan(&id, &title, &updated); err != nil {
+			log.Printf("note link target row skipped: %v", err)
+			continue
+		}
 		results = append(results, map[string]any{"id": id, "type": "note", "title": title, "updated_at": updated})
 	}
 	return results
@@ -424,7 +431,10 @@ func (s *Service) Tags(w http.ResponseWriter, r *http.Request, user auth.User) {
 	for rows.Next() {
 		var id, name, slug, source, created, updated string
 		var count int
-		_ = rows.Scan(&id, &name, &slug, &source, &created, &updated, &count)
+		if err := rows.Scan(&id, &name, &slug, &source, &created, &updated, &count); err != nil {
+			log.Printf("tag row skipped: %v", err)
+			continue
+		}
 		tags = append(tags, map[string]any{"id": id, "name": name, "slug": slug, "source": source, "bookmark_count": count, "created_at": created, "updated_at": updated})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tags": tags})
@@ -486,7 +496,10 @@ func (s *Service) SavedSearches(w http.ResponseWriter, r *http.Request, user aut
 	var searches []map[string]any
 	for rows.Next() {
 		var id, name, query, filters, created, updated string
-		_ = rows.Scan(&id, &name, &query, &filters, &created, &updated)
+		if err := rows.Scan(&id, &name, &query, &filters, &created, &updated); err != nil {
+			log.Printf("saved search row skipped: %v", err)
+			continue
+		}
 		searches = append(searches, map[string]any{"id": id, "name": name, "query": query, "filters": jsonObjectValue(filters), "created_at": created, "updated_at": updated})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"saved_searches": searches})
@@ -698,7 +711,10 @@ func (s *Service) reviewNotes(ctx context.Context, userID string, limit int) ([]
 	var notes []map[string]any
 	for rows.Next() {
 		var id, title, body, source, created, updated string
-		_ = rows.Scan(&id, &title, &body, &source, &created, &updated)
+		if err := rows.Scan(&id, &title, &body, &source, &created, &updated); err != nil {
+			log.Printf("review note row skipped: %v", err)
+			continue
+		}
 		notes = append(notes, map[string]any{"id": id, "item_type": "note", "title": fallback(title, "Untitled note"), "description": body, "source": source, "created_at": created, "updated_at": updated, "resurfacing_reason": "Review note"})
 	}
 	return notes, rows.Err()
@@ -818,7 +834,10 @@ func (s *Service) bookmarkNotes(ctx context.Context, userID, bookmarkID string) 
 	var result []map[string]any
 	for rows.Next() {
 		var id, title, body, source, created, updated string
-		_ = rows.Scan(&id, &title, &body, &source, &created, &updated)
+		if err := rows.Scan(&id, &title, &body, &source, &created, &updated); err != nil {
+			log.Printf("bookmark note row skipped: %v", err)
+			continue
+		}
 		result = append(result, map[string]any{"id": id, "title": title, "body": body, "source": source, "bookmark_id": bookmarkID, "created_at": created, "updated_at": updated})
 	}
 	return result

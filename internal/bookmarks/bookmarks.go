@@ -582,7 +582,10 @@ func (s *Service) Collections(w http.ResponseWriter, r *http.Request, user auth.
 	for rows.Next() {
 		var id, name, description, color, created, updated, parent sql.NullString
 		var order int
-		_ = rows.Scan(&id, &name, &description, &color, &created, &updated, &parent, &order)
+		if err := rows.Scan(&id, &name, &description, &color, &created, &updated, &parent, &order); err != nil {
+			log.Printf("collection row skipped: %v", err)
+			continue
+		}
 		result = append(result, map[string]any{"id": id.String, "name": name.String, "description": description.String, "color": color.String, "parent_id": nullString(parent), "sibling_order": order, "created_at": created.String, "updated_at": updated.String})
 	}
 	writeJSON(w, http.StatusOK, result)
@@ -777,7 +780,10 @@ func (s *Service) analyticsTopics(ctx context.Context, userID string) []map[stri
 	for rows.Next() {
 		var domain string
 		var count int
-		_ = rows.Scan(&domain, &count)
+		if err := rows.Scan(&domain, &count); err != nil {
+			log.Printf("analytics topic row skipped: %v", err)
+			continue
+		}
 		topics = append(topics, map[string]any{"topic": domain, "count": count})
 	}
 	return topics
