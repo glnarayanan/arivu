@@ -1,5 +1,8 @@
 # Arivu
 
+> [!IMPORTANT]
+> **Retired (December 2026).** This project is no longer maintained or hosted, and this repository is archived as read-only. The code stays available for reference; if you self-host it, you do so without updates or security fixes.
+
 Self-hosted second brain for connected knowledge and evidence-backed learning.
 
 Arivu keeps links, notes, quotes, files, and highlights on your own server.
